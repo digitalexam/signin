@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>社團社課搶答系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans TC"', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            stage: {
+              bg: '#0B0F17',
+              card: '#121826',
+              card2: '#182133',
+              border: '#26324A',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    body {
+      background-color: #0B0F17;
+      color: #F8FAFC;
+      font-family: 'Noto Sans TC', 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* 舞台背景微光 */
+    .stage-ambient {
+      background:
+        radial-gradient(circle at 50% -10%, rgba(245, 158, 11, 0.14), transparent 45%),
+        radial-gradient(circle at 12% 30%, rgba(56, 189, 248, 0.08), transparent 35%),
+        radial-gradient(circle at 88% 30%, rgba(239, 68, 68, 0.08), transparent 35%),
+        #0B0F17;
+    }
+
+    /* 搶答亮燈發光效果 */
+    @keyframes buzzer-glow-gold {
+      0%, 100% {
+        box-shadow: 0 0 24px rgba(245, 158, 11, 0.8), 0 0 60px rgba(245, 158, 11, 0.45), inset 0 0 18px rgba(254, 243, 199, 0.35);
+        transform: scale(1.03);
+      }
+      50% {
+        box-shadow: 0 0 38px rgba(251, 191, 36, 1), 0 0 90px rgba(239, 68, 68, 0.55), inset 0 0 28px rgba(255, 255, 255, 0.45);
+        transform: scale(1.06);
+      }
+    }
+
+    .buzzer-active-1st {
+      animation: buzzer-glow-gold 1.1s ease-in-out infinite;
+      border-color: #FBBF24 !important;
+      background: linear-gradient(145deg, rgba(245, 158, 11, 0.35), rgba(220, 38, 38, 0.25)) !important;
+    }
+
+    .buzzer-active-other {
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.65), inset 0 0 12px rgba(254, 202, 202, 0.2);
+      border-color: #F87171 !important;
+      background: linear-gradient(145deg, rgba(239, 68, 68, 0.28), rgba(127, 29, 29, 0.35)) !important;
+    }
+
+    /* 社員按鈴按鈕立體感 */
+    .buzzer-btn {
+      background: radial-gradient(circle at 35% 28%, #FF6B6B 0%, #DC2626 52%, #7F1D1D 100%);
+      box-shadow:
+        0 14px 0 #450A0A,
+        0 24px 48px rgba(220, 38, 38, 0.45),
+        inset 0 4px 14px rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.2s ease;
+    }
+    .buzzer-btn:active:not(:disabled) {
+      transform: translateY(10px);
+      box-shadow:
+        0 4px 0 #450A0A,
+        0 10px 22px rgba(220, 38, 38, 0.45),
+        inset 0 4px 14px rgba(255, 255, 255, 0.25);
+    }
+    .buzzer-btn:disabled {
+      filter: grayscale(0.65) brightness(0.65);
+      box-shadow: 0 6px 0 #1E293B, 0 10px 20px rgba(0, 0, 0, 0.4);
+      cursor: not-allowed;
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0B0F17; }
+    ::-webkit-scrollbar-thumb { background: #26324A; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3B4E73; }
+  </style>
+</head>
+<body class="stage-ambient min-h-screen flex flex-col">
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-40 backdrop-blur-md bg-[#0B0F17]/85 border-b border-stage-border">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/40 flex items-center justify-center text-amber-400 font-black text-lg shrink-0">
+          🔔
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-extrabold tracking-wide text-white truncate">
+            社團社課搶答系統
+          </h1>
+          <div class="flex items-center gap-2 text-[11px] text-slate-400">
+            <span id="sync-badge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+              <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="sync-label">Demo 模式（本機/同裝置分頁）</span>
+            </span>
+            <span id="session-user-tag" class="hidden sm:inline text-amber-300/90 font-medium"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-open-config" type="button"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-stage-card hover:bg-stage-card2 border border-stage-border text-slate-200 transition">
+          ☁️ 同步設定
+        </button>
+        <button id="btn-sound-toggle" type="button"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-stage-card hover:bg-stage-card2 border border-stage-border text-amber-300 transition">
+          🔊 音效開
+        </button>
+        <button id="btn-logout" type="button"
+          class="hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 transition">
+          登出
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 訊息提示列 (Toast) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 flex flex-col">
+    <!-- 1. 登入頁 -->
+    <section id="view-login" class="flex-1 flex items-center justify-center px-4 py-10">
+      <div class="w-full max-w-md rounded-3xl bg-stage-card/95 border border-stage-border p-7 sm:p-9 shadow-2xl">
+        <div class="text-center mb-7">
+          <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-3xl mb-4 shadow-lg shadow-amber-500/10">
+            ⚡
+          </div>
+          <h2 class="text-2xl font-black text-white tracking-tight">社課搶答系統登入</h2>
+          <p class="text-sm text-slate-400 mt-2">
+            請輸入 <span class="text-amber-300 font-semibold">username</span>（管理員為 <code class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-200">admin</code>，社員為班級＋補0座號如 <code class="px-1.5 py-0.5 rounded bg-slate-800 text-amber-200">10105</code>）
+          </p>
+        </div>
+
+        <form id="login-form" class="space-y-5">
+          <div>
+            <label for="login-username" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
+              username
+            </label>
+            <input
+              id="login-username"
+              type="text"
+              autocomplete="username"
+              placeholder="例如：admin 或 10105"
+              required
+              class="w-full px-4 py-3.5 rounded-2xl bg-[#0B0F17] border border-stage-border text-white placeholder-slate-500 text-base font-semibold focus:outline-none focus:border-amber-400 focus:ring-2 focus:ring-amber-400/25 transition"
+            />
+          </div>
+
+          <button
+            type="submit"
+            class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-base shadow-lg shadow-amber-500/25 transition active:scale-[0.99]">
+            登入系統
+          </button>
+        </form>
+
+        <div class="mt-6 pt-5 border-t border-stage-border/80 text-xs text-slate-400 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span>目前同步模式：</span>
+            <span id="login-mode-text" class="text-amber-300 font-semibold">Demo 模式</span>
+          </div>
+          <p class="leading-relaxed text-slate-500">
+            提示：跨裝置同步請點擊右上角「同步設定」填入 Firebase Realtime Database 設定；若未填入，同裝置多分頁可即時同步。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 後台管理（admin） -->
+    <section id="view-admin" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <!-- 頂部狀態與搶答控制 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 rounded-2xl bg-stage-card border border-stage-border p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-lg font-extrabold text-white">🎛️ 現場搶答控制台</h2>
+              <span id="admin-round-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-400/30">
+                第 1 題
+              </span>
+            </div>
+            <p class="text-xs text-slate-400 mt-1">
+              可即時控制首鈴鎖定、搶答鎖定、清除亮燈或進入下一題（與主持人畫面同步）。
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <button id="admin-btn-clear-lights" type="button"
+              class="px-4 py-2.5 rounded-xl text-sm font-bold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 transition">
+              💡 重置本輪亮燈
+            </button>
+            <button id="admin-btn-next-question" type="button"
+              class="px-4 py-2.5 rounded-xl text-sm font-bold bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 transition">
+              ⏭️ 下一題
+            </button>
+            <button id="admin-btn-toggle-lock" type="button"
+              class="px-4 py-2.5 rounded-xl text-sm font-bold bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 transition">
+              🔒 鎖定搶答
+            </button>
+            <button id="admin-btn-toggle-first-only" type="button"
+              class="px-4 py-2.5 rounded-xl text-sm font-bold bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 transition">
+              🥇 首鈴鎖定：開
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 rounded-2xl bg-stage-card border border-stage-border p-5 flex flex-col justify-between gap-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-white">📦 資料備份與還原</h2>
+            <p class="text-xs text-slate-400 mt-1">
+              匯出或匯入社員名冊 JSON，方便社課前批次準備。
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <button id="admin-btn-export" type="button"
+              class="px-4 py-2.5 rounded-xl text-sm font-bold bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 transition">
+              ⬇️ 匯出 JSON
+            </button>
+            <label class="px-4 py-2.5 rounded-xl text-sm font-bold bg-slate-700/60 hover:bg-slate-700 border border-slate-600 text-slate-100 transition cursor-pointer">
+              ⬆️ 匯入 JSON
+              <input id="admin-input-import" type="file" accept="application/json" class="hidden" />
+            </label>
+            <button id="admin-btn-seed-demo" type="button"
+              class="px-4 py-2.5 rounded-xl text-sm font-bold bg-stage-card2 hover:bg-slate-700 border border-stage-border text-slate-300 transition">
+              ✨ 載入範例名單
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 新增社員表單 -->
+      <div class="rounded-2xl bg-stage-card border border-stage-border p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-white">➕ 新增社員 / 主持人帳號</h2>
+            <p class="text-xs text-slate-400">
+              系統自動產生帳號 <code class="text-amber-300">username = 班級 + 補0座號</code>（如 101 + 5 → <code class="text-amber-300">10105</code>）。小隊填寫「主持人」則登入後進入現場搶答大螢幕。
+            </p>
+          </div>
+          <div class="text-xs text-slate-300 bg-[#0B0F17] border border-stage-border px-3 py-1.5 rounded-xl">
+            預覽帳號：<span id="preview-username" class="font-mono font-bold text-amber-400">—</span>
+          </div>
+        </div>
+
+        <form id="member-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">班級</label>
+            <input id="input-class" type="text" required placeholder="例如：101"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-stage-border text-white text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">座號</label>
+            <input id="input-seat" type="text" required placeholder="例如：5 或 05"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-stage-border text-white text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">姓名</label>
+            <input id="input-name" type="text" required placeholder="例如：王小明"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-stage-border text-white text-sm focus:outline-none focus:border-amber-400" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">小隊（填「主持人」為大螢幕）</label>
+            <input id="input-team" type="text" required list="team-suggestions" placeholder="例如：第一小隊 或 主持人"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0F17] border border-stage-border text-white text-sm focus:outline-none focus:border-amber-400" />
+            <datalist id="team-suggestions">
+              <option value="主持人"></option>
+              <option value="第一小隊"></option>
+              <option value="第二小隊"></option>
+              <option value="第三小隊"></option>
+              <option value="第四小隊"></option>
+            </datalist>
+          </div>
+          <div class="flex items-end">
+            <button type="submit"
+              class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm transition">
+              新增並建立帳號
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 社員名冊表格 -->
+      <div class="rounded-2xl bg-stage-card border border-stage-border overflow-hidden">
+        <div class="px-5 py-4 border-b border-stage-border flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <h3 class="text-base font-extrabold text-white">📋 社員與帳號名冊</h3>
+            <span id="member-count-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300">
+              0 人
+            </span>
+          </div>
+          <input id="admin-search" type="text" placeholder="搜尋班級、座號、姓名、小隊或帳號..."
+            class="w-full sm:w-72 px-3.5 py-2 rounded-xl bg-[#0B0F17] border border-stage-border text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-400" />
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead class="bg-[#0B0F17]/70 text-slate-400 text-xs uppercase border-b border-stage-border">
+              <tr>
+                <th class="py-3 px-4">帳號 (username)</th>
+                <th class="py-3 px-4">班級</th>
+                <th class="py-3 px-4">座號</th>
+                <th class="py-3 px-4">姓名</th>
+                <th class="py-3 px-4">小隊 / 角色</th>
+                <th class="py-3 px-4">本輪狀態</th>
+                <th class="py-3 px-4 text-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="member-table-body" class="divide-y divide-stage-border/60">
+              <!-- JS 動態渲染 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 社員搶答畫面 -->
+    <section id="view-member" class="hidden flex-1 flex flex-col items-center justify-center px-4 py-8">
+      <div class="w-full max-w-lg rounded-3xl bg-stage-card/95 border border-stage-border p-7 sm:p-10 text-center shadow-2xl space-y-6">
+        <div class="space-y-1">
+          <div id="member-team-pill" class="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-400/30">
+            第一小隊
+          </div>
+          <h2 id="member-title" class="text-2xl sm:text-3xl font-black text-white pt-2">
+            101 05號 王小明
+          </h2>
+          <p id="member-username-sub" class="text-xs font-mono text-slate-400">
+            帳號：10105
+          </p>
+        </div>
+
+        <div class="flex items-center justify-center gap-3 text-xs">
+          <span id="member-round-tag" class="px-3 py-1 rounded-xl bg-[#0B0F17] border border-stage-border text-slate-300 font-semibold">
+            第 1 題
+          </span>
+          <span id="member-lock-tag" class="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-bold">
+            搶答開放中
+          </span>
+        </div>
+
+        <div class="py-3 flex justify-center">
+          <button id="btn-buzz" type="button"
+            class="buzzer-btn w-52 h-52 sm:w-60 sm:h-60 rounded-full flex flex-col items-center justify-center text-white select-none">
+            <span class="text-5xl sm:text-6xl mb-1">🔔</span>
+            <span class="text-2xl sm:text-3xl font-black tracking-wider">按鈴搶答</span>
+          </button>
+        </div>
+
+        <div id="member-buzz-status" class="min-h-[3.25rem] flex items-center justify-center rounded-2xl bg-[#0B0F17] border border-stage-border px-4 py-2.5 text-sm font-bold text-slate-300">
+          準備就緒，聽到題目後請按鈴！
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 主持人現場搶答大螢幕 -->
+    <section id="view-host" class="hidden flex-1 flex flex-col px-3 sm:px-6 py-4 gap-4 max-w-[1600px] w-full mx-auto">
+      <!-- 主持人控制列 -->
+      <div class="rounded-2xl bg-stage-card border border-stage-border px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-base sm:text-lg font-black text-amber-400">🎤 現場搶答大螢幕</span>
+          <span id="host-round-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 border border-slate-700 text-slate-200">
+            第 1 題
+          </span>
+          <span id="host-lock-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 border border-emerald-400/30 text-emerald-300">
+            開放搶答
+          </span>
+          <span id="host-first-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-purple-500/15 border border-purple-400/30 text-purple-300">
+            首鈴鎖定：開
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="host-btn-reset" type="button"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 transition">
+            💡 重置本輪亮燈
+          </button>
+          <button id="host-btn-next" type="button"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 transition">
+            ⏭️ 下一題
+          </button>
+          <button id="host-btn-lock" type="button"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 transition">
+            🔒 鎖定搶答
+          </button>
+          <button id="host-btn-first-only" type="button"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-200 transition">
+            🥇 切換首鈴鎖定
+          </button>
+        </div>
+      </div>
+
+      <!-- 搶答順位跑馬燈 -->
+      <div id="host-ranking-bar" class="rounded-2xl bg-[#0B0F17]/90 border border-stage-border px-4 py-2.5 flex items-center gap-3 overflow-x-auto">
+        <span class="text-xs font-bold text-slate-400 shrink-0">搶答順位：</span>
+        <div id="host-ranking-list" class="flex items-center gap-2 text-xs text-slate-500">
+          尚未有人按鈴
+        </div>
+      </div>
+
+      <!-- 動態小隊排版舞台 -->
+      <div id="host-stage" class="flex-1 rounded-3xl bg-stage-card/60 border border-stage-border p-4 sm:p-6 flex items-center justify-center min-h-[420px]">
+        <!-- 由 JS 依小隊數量 1, 2, 3, 4, 5+ 動態生成排版 -->
+      </div>
+    </section>
+  </main>
+
+  <!-- Firebase Realtime Database 設定 Modal -->
+  <div id="config-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-3xl bg-stage-card border border-stage-border p-6 sm:p-7 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-black text-white">☁️ Firebase Realtime Database 跨裝置同步設定</h3>
+        <button id="btn-close-config" type="button" class="text-slate-400 hover:text-white text-xl leading-none">✕</button>
+      </div>
+      <p class="text-xs text-slate-400 leading-relaxed">
+        填入您的 Firebase Realtime Database 設定後，不同手機、平板與電腦的帳號、社員名冊與搶答亮燈都會即時同步。若留空則使用 <strong class="text-amber-300">Demo 模式</strong>（同裝置多分頁可透過 BroadcastChannel 同步）。
+      </p>
+      <div class="rounded-2xl bg-amber-500/10 border border-amber-400/30 p-3 text-[11px] text-amber-200 leading-relaxed">
+        若出現 <code class="font-mono">Permission denied</code>，請到 Firebase Console → Realtime Database → <strong>規則 (Rules)</strong> 確認已允許讀寫（例如測試階段設為 <code class="font-mono">".read": true, ".write": true</code>），並確認 <code class="font-mono">databaseURL</code> 與專案相符。
+      </div>
+      <div id="cfg-permission-hint" class="hidden rounded-2xl bg-rose-500/15 border border-rose-500/40 p-3 text-[11px] text-rose-200 leading-relaxed">
+        偵測到上次連線被 Firebase 拒絕（<code class="font-mono">PERMISSION_DENIED</code>）。請更新 Realtime Database 規則後再按「儲存並連線」。
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">apiKey（必填）</label>
+          <input id="cfg-apiKey" type="text" placeholder="AIzaSy..." class="w-full px-3 py-2 rounded-xl bg-[#0B0F17] border border-stage-border text-white font-mono" />
+        </div>
+        <div>
+          <label class="block text-slate-300 font-semibold mb-1">databaseURL（必填，例如 https://xxx-default-rtdb.firebaseio.com）</label>
+          <input id="cfg-databaseURL" type="text" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full px-3 py-2 rounded-xl bg-[#0B0F17] border border-stage-border text-white font-mono" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">projectId</label>
+            <input id="cfg-projectId" type="text" placeholder="your-project-id" class="w-full px-3 py-2 rounded-xl bg-[#0B0F17] border border-stage-border text-white font-mono" />
+          </div>
+          <div>
+            <label class="block text-slate-300 font-semibold mb-1">房間代碼（roomId）</label>
+            <input id="cfg-roomId" type="text" placeholder="club-room-1" class="w-full px-3 py-2 rounded-xl bg-[#0B0F17] border border-stage-border text-white font-mono" />
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-2.5 pt-2">
+        <button id="btn-clear-config" type="button"
+          class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
+          清除並切回 Demo
+        </button>
+        <button id="btn-save-config" type="button"
+          class="px-5 py-2 rounded-xl text-xs font-black bg-amber-500 hover:bg-amber-400 text-slate-950 transition">
+          儲存並連線
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    // =========================================================================
+    // 1. 音效引擎（Web Audio API 清脆蜂鳴/搶答音效，無需外部音檔）
+    // =========================================================================
+    const SoundEngine = (() => {
+      let ctx = null;
+      let enabled = true;
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playBuzz(isFirst = true) {
+        if (!enabled) return;
+        try {
+          const ac = ensureContext();
+          if (!ac) return;
+          const now = ac.currentTime;
+
+          // 主蜂鳴聲
+          const osc1 = ac.createOscillator();
+          const osc2 = ac.createOscillator();
+          const gain = ac.createGain();
+
+          osc1.type = 'sawtooth';
+          osc2.type = 'triangle';
+
+          if (isFirst) {
+            osc1.frequency.setValueAtTime(587.33, now);       // D5
+            osc1.frequency.exponentialRampToValueAtTime(880, now + 0.14); // A5
+            osc2.frequency.setValueAtTime(880, now);
+            osc2.frequency.exponentialRampToValueAtTime(1174.66, now + 0.16);
+          } else {
+            osc1.frequency.setValueAtTime(440, now);
+            osc1.frequency.exponentialRampToValueAtTime(360, now + 0.22);
+            osc2.frequency.setValueAtTime(520, now);
+          }
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.28, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + (isFirst ? 0.52 : 0.35));
+
+          osc1.connect(gain);
+          osc2.connect(gain);
+          gain.connect(ac.destination);
+
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + (isFirst ? 0.55 : 0.38));
+          osc2.stop(now + (isFirst ? 0.55 : 0.38));
+        } catch (err) {
+          console.warn('音效播放失敗：', err);
+        }
+      }
+
+      return {
+        playBuzz,
+        setEnabled(val) { enabled = val; },
+        isEnabled() { return enabled; }
+      };
+    })();
+
+    // =========================================================================
+    // 2. 工具函式：補 0 座號、帳號產生、Toast 提示
+    // =========================================================================
+    function padSeat(seat) {
+      const cleaned = String(seat ?? '').trim();
+      const num = parseInt(cleaned, 10);
+      if (!Number.isNaN(num) && String(num) === cleaned.replace(/^0+/, '') || (!Number.isNaN(num) && cleaned.length <= 2)) {
+        return String(Math.max(0, num)).padStart(2, '0');
+      }
+      return cleaned.padStart(2, '0');
+    }
+
+    function buildUsername(className, seat) {
+      const c = String(className ?? '').trim();
+      const s = padSeat(seat);
+      return `${c}${s}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const palette = {
+        info: 'bg-slate-800 border-slate-600 text-slate-100',
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-200',
+        warn: 'bg-amber-950/95 border-amber-500/60 text-amber-200',
+        error: 'bg-rose-950/95 border-rose-500/60 text-rose-200'
+      };
+      el.className = `px-4 py-3 rounded-2xl border text-xs sm:text-sm font-semibold shadow-xl backdrop-blur-md ${palette[type] || palette.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 3. 預設範例社員資料
+    // =========================================================================
+    function getDefaultMembers() {
+      const raw = [
+        { className: '101', seat: '1', name: '主持人老師', team: '主持人' },
+        { className: '101', seat: '5', name: '林子軒', team: '第一小隊' },
+        { className: '101', seat: '12', name: '陳怡君', team: '第一小隊' },
+        { className: '101', seat: '18', name: '張家豪', team: '第二小隊' },
+        { className: '102', seat: '3', name: '黃詩婷', team: '第二小隊' },
+        { className: '102', seat: '9', name: '吳冠宇', team: '第三小隊' },
+        { className: '102', seat: '15', name: '李雅婷', team: '第四小隊' }
+      ];
+      return raw.map((m, idx) => {
+        const seatPadded = padSeat(m.seat);
+        const username = buildUsername(m.className, seatPadded);
+        return {
+          id: username,
+          username,
+          className: m.className,
+          seat: seatPadded,
+          name: m.name,
+          team: m.team.trim(),
+          order: idx + 1
+        };
+      });
+    }
+
+    // =========================================================================
+    // 4. 狀態與同步層（Firebase Realtime Database 優先 + Demo BroadcastChannel）
+    // =========================================================================
+    const CONFIG_STORAGE_KEY = 'club_buzzer_fb_config_v1';
+    const DEMO_STORAGE_KEY = 'club_buzzer_demo_state_v1';
+    const SESSION_STORAGE_KEY = 'club_buzzer_session_username_v1';
+
+    let appState = {
+      members: [],
+      buzzer: {
+        round: 1,
+        locked: false,
+        firstOnly: true,
+        presses: [], // [{ username, name, className, seat, team, order, ts }]
+        lastBuzzId: null
+      }
+    };
+
+    let currentSession = null; // null | { role: 'admin' } | { role: 'host', member } | { role: 'member', member }
+    let lastPlayedBuzzId = null;
+    let fbUnsubscribe = null;
+    let fbDbRef = null;
+    let isFirebaseActive = false;
+    let broadcastChannel = null;
+
+    function loadSavedConfig() {
+      try {
+        const raw = localStorage.getItem(CONFIG_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function saveConfig(cfg) {
+      localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(cfg));
+    }
+
+    function clearConfig() {
+      localStorage.removeItem(CONFIG_STORAGE_KEY);
+    }
+
+    function normalizeState(raw) {
+      const membersObj = raw?.members || {};
+      const membersArr = Array.isArray(membersObj)
+        ? membersObj
+        : Object.values(membersObj);
+
+      const cleanedMembers = membersArr
+        .filter(Boolean)
+        .map((m, i) => {
+          const seatPadded = padSeat(m.seat);
+          const username = m.username || buildUsername(m.className, seatPadded);
+          return {
+            id: username,
+            username,
+            className: String(m.className ?? '').trim(),
+            seat: seatPadded,
+            name: String(m.name ?? '').trim(),
+            team: String(m.team ?? '').trim(),
+            order: typeof m.order === 'number' ? m.order : i + 1
+          };
+        })
+        .sort((a, b) => a.order - b.order);
+
+      const pressesRaw = raw?.buzzer?.presses || [];
+      const pressesArr = Array.isArray(pressesRaw)
+        ? pressesRaw
+        : Object.values(pressesRaw);
+
+      return {
+        members: cleanedMembers,
+        buzzer: {
+          round: Number(raw?.buzzer?.round) || 1,
+          locked: Boolean(raw?.buzzer?.locked),
+          firstOnly: raw?.buzzer?.firstOnly !== undefined ? Boolean(raw.buzzer.firstOnly) : true,
+          presses: pressesArr.filter(Boolean).sort((a, b) => a.order - b.order),
+          lastBuzzId: raw?.buzzer?.lastBuzzId || null
+        }
+      };
+    }
+
+    function updateSyncBadge(connected, label) {
+      const dot = document.getElementById('sync-dot');
+      const lbl = document.getElementById('sync-label');
+      const loginMode = document.getElementById('login-mode-text');
+      if (connected) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        lbl.textContent = label || 'Firebase 即時同步中';
+        loginMode.textContent = label || 'Firebase 即時同步中';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        lbl.textContent = label || 'Demo 模式（本機/同裝置分頁）';
+        loginMode.textContent = label || 'Demo 模式';
+      }
+    }
+
+    async function persistState(nextState) {
+      const normalized = normalizeState(nextState);
+      appState = normalized;
+
+      if (isFirebaseActive && fbDbRef) {
+        try {
+          const { set } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js');
+          const membersMap = {};
+          normalized.members.forEach(m => { membersMap[m.username] = m; });
+          await set(fbDbRef, {
+            members: membersMap,
+            buzzer: normalized.buzzer
+          });
+          return;
+        } catch (err) {
+          console.error('Firebase 寫入失敗：', err);
+          showToast('Firebase 寫入失敗，已暫存至本機', 'error');
+        }
+      }
+
+      // Demo 模式：localStorage + BroadcastChannel
+      try {
+        localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(normalized));
+      } catch {}
+      if (broadcastChannel) {
+        broadcastChannel.postMessage({ type: 'STATE_SYNC', payload: normalized });
+      }
+      applyRemoteState(normalized);
+    }
+
+    function applyRemoteState(incoming) {
+      const prevBuzzId = lastPlayedBuzzId;
+      appState = normalizeState(incoming);
+
+      // 若有新的搶答事件且目前在主持人或後台畫面，播放音效
+      const latestBuzzId = appState.buzzer.lastBuzzId;
+      if (latestBuzzId && latestBuzzId !== prevBuzzId) {
+        lastPlayedBuzzId = latestBuzzId;
+        if (currentSession && (currentSession.role === 'host' || currentSession.role === 'admin')) {
+          const firstPress = appState.buzzer.presses[0];
+          const isFirst = firstPress && firstPress.buzzId === latestBuzzId;
+          SoundEngine.playBuzz(isFirst);
+        }
+      }
+
+      // 同步目前登入者的資料（若被刪除則登出）
+      if (currentSession && currentSession.role !== 'admin') {
+        const found = appState.members.find(m => m.username === currentSession.member.username);
+        if (!found) {
+          showToast('您的帳號已被管理員移除', 'warn');
+          logout(true);
+          return;
+        }
+        currentSession.member = found;
+        const newRole = found.team === '主持人' ? 'host' : 'member';
+        if (newRole !== currentSession.role) {
+          currentSession.role = newRole;
+        }
+      }
+
+      renderAllViews();
+    }
+
+    async function initSyncLayer() {
+      // 初始化 BroadcastChannel
+      if ('BroadcastChannel' in window) {
+        broadcastChannel = new BroadcastChannel('club_buzzer_channel_v1');
+        broadcastChannel.onmessage = (ev) => {
+          if (ev.data?.type === 'STATE_SYNC' && !isFirebaseActive) {
+            applyRemoteState(ev.data.payload);
+          }
+        };
+      }
+
+      // 監聽同分頁外 storage 變更
+      window.addEventListener('storage', (ev) => {
+        if (ev.key === DEMO_STORAGE_KEY && !isFirebaseActive && ev.newValue) {
+          try {
+            applyRemoteState(JSON.parse(ev.newValue));
+          } catch {}
+        }
+      });
+
+      // 清除舊的 Firebase 監聽器
+      if (fbUnsubscribe) {
+        try {
+          fbUnsubscribe();
+        } catch {}
+        fbUnsubscribe = null;
+      }
+      fbDbRef = null;
+
+      const cfg = loadSavedConfig();
+      if (cfg && cfg.apiKey && cfg.databaseURL) {
+        const roomId = cfg.roomId || 'club-room-1';
+        try {
+          const { initializeApp, getApps, getApp } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
+          const { getDatabase, ref, get, set, onValue } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js');
+
+          const appName = `club-buzzer-${roomId}`;
+          const app = getApps().some(a => a.name === appName)
+            ? getApp(appName)
+            : initializeApp({
+                apiKey: cfg.apiKey,
+                databaseURL: cfg.databaseURL,
+                projectId: cfg.projectId || undefined
+              }, appName);
+
+          const db = getDatabase(app);
+          const roomRef = ref(db, `club_buzzer_rooms/${roomId}`);
+          fbDbRef = roomRef;
+          isFirebaseActive = true;
+
+          let snap;
+          try {
+            snap = await get(roomRef);
+          } catch (readErr) {
+            const isPermissionDenied =
+              readErr?.code === 'PERMISSION_DENIED' ||
+              String(readErr?.message || '').toLowerCase().includes('permission denied');
+            if (isPermissionDenied) {
+              throw new Error('PERMISSION_DENIED');
+            }
+            throw readErr;
+          }
+
+          if (!snap.exists()) {
+            const initial = normalizeState({ members: getDefaultMembers() });
+            const membersMap = {};
+            initial.members.forEach(m => { membersMap[m.username] = m; });
+            await set(roomRef, { members: membersMap, buzzer: initial.buzzer });
+          }
+
+          fbUnsubscribe = onValue(roomRef, (snapshot) => {
+            if (snapshot.exists()) {
+              applyRemoteState(snapshot.val());
+            }
+          }, (err) => {
+            console.error('Firebase 監聽錯誤：', err);
+            const denied =
+              err?.code === 'PERMISSION_DENIED' ||
+              String(err?.message || '').toLowerCase().includes('permission denied');
+            updateSyncBadge(false, denied ? 'Firebase 權限遭拒 (Permission denied)' : 'Firebase 連線異常，改用 Demo');
+            isFirebaseActive = false;
+            if (denied) {
+              showToast('Firebase 權限遭拒，請檢查 Realtime Database Rules', 'error');
+            }
+          });
+
+          updateSyncBadge(true, `Firebase 同步（${roomId}）`);
+          showToast(`已連線至 Firebase 房間：${roomId}`, 'success');
+          return;
+        } catch (err) {
+          console.error('Firebase 初始化失敗：', err);
+          if (fbUnsubscribe) {
+            try {
+              fbUnsubscribe();
+            } catch {}
+            fbUnsubscribe = null;
+          }
+          fbDbRef = null;
+          isFirebaseActive = false;
+          if (err?.message === 'PERMISSION_DENIED') {
+            updateSyncBadge(false, 'Firebase 權限遭拒，改用 Demo');
+            document.getElementById('cfg-permission-hint')?.classList.remove('hidden');
+            showToast('Firebase Permission denied：請至主控台放寬 Realtime Database 規則後再試', 'error');
+          } else {
+            console.error('Firebase 初始化失敗：', err);
+            updateSyncBadge(false, 'Demo 模式（設定無效）');
+            showToast('Firebase 設定無效，已改用 Demo 模式', 'warn');
+          }
+        }
+      }
+
+      // Demo 模式載入
+      isFirebaseActive = false;
+      updateSyncBadge(false, 'Demo 模式（本機/同裝置分頁）');
+      try {
+        const raw = localStorage.getItem(DEMO_STORAGE_KEY);
+        if (raw) {
+          appState = normalizeState(JSON.parse(raw));
+        } else {
+          appState = normalizeState({ members: getDefaultMembers() });
+          localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(appState));
+        }
+      } catch {
+        appState = normalizeState({ members: getDefaultMembers() });
+      }
+      lastPlayedBuzzId = appState.buzzer.lastBuzzId;
+      renderAllViews();
+    }
+
+    // =========================================================================
+    // 5. 登入與畫面切換
+    // =========================================================================
+    function loginWithUsername(rawUsername, silent = false) {
+      const username = String(rawUsername ?? '').trim();
+      if (!username) return;
+
+      if (username.toLowerCase() === 'admin') {
+        currentSession = { role: 'admin', username: 'admin' };
+        localStorage.setItem(SESSION_STORAGE_KEY, 'admin');
+        if (!silent) showToast('已登入管理員後台', 'success');
+        renderAllViews();
+        return;
+      }
+
+      const member = appState.members.find(m => m.username === username);
+      if (!member) {
+        if (!silent) showToast(`找不到帳號「${username}」，請先至 admin 後台新增`, 'error');
+        return;
+      }
+
+      const role = member.team === '主持人' ? 'host' : 'member';
+      currentSession = { role, member };
+      localStorage.setItem(SESSION_STORAGE_KEY, username);
+      if (!silent) {
+        showToast(
+          role === 'host'
+            ? `歡迎主持人 ${member.name} 進入現場搶答大螢幕`
+            : `歡迎 ${member.name} 進入搶答畫面`,
+          'success'
+        );
+      }
+      renderAllViews();
+    }
+
+    function logout(silent = false) {
+      currentSession = null;
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      if (!silent) showToast('已登出', 'info');
+      renderAllViews();
+    }
+
+    function renderAllViews() {
+      const vLogin = document.getElementById('view-login');
+      const vAdmin = document.getElementById('view-admin');
+      const vMember = document.getElementById('view-member');
+      const vHost = document.getElementById('view-host');
+      const btnLogout = document.getElementById('btn-logout');
+      const userTag = document.getElementById('session-user-tag');
+
+      vLogin.classList.add('hidden');
+      vAdmin.classList.add('hidden');
+      vMember.classList.add('hidden');
+      vHost.classList.add('hidden');
+
+      if (!currentSession) {
+        vLogin.classList.remove('hidden');
+        btnLogout.classList.add('hidden');
+        userTag.textContent = '';
+        return;
+      }
+
+      btnLogout.classList.remove('hidden');
+      if (currentSession.role === 'admin') {
+        userTag.textContent = '管理員 (admin)';
+        vAdmin.classList.remove('hidden');
+        renderAdmin();
+      } else if (currentSession.role === 'host') {
+        const m = currentSession.member;
+        userTag.textContent = `主持人：${m.name} (${m.username})`;
+        vHost.classList.remove('hidden');
+        renderHost();
+      } else {
+        const m = currentSession.member;
+        userTag.textContent = `社員：${m.name} (${m.username})`;
+        vMember.classList.remove('hidden');
+        renderMember();
+      }
+    }
+
+    // =========================================================================
+    // 6. 後台管理渲染與操作
+    // =========================================================================
+    function renderAdmin() {
+      const { members, buzzer } = appState;
+      const search = (document.getElementById('admin-search').value || '').trim().toLowerCase();
+
+      document.getElementById('admin-round-badge').textContent = `第 ${buzzer.round} 題`;
+      document.getElementById('admin-btn-toggle-lock').textContent = buzzer.locked ? '🔓 解除鎖定' : '🔒 鎖定搶答';
+      document.getElementById('admin-btn-toggle-first-only').textContent = `🥇 首鈴鎖定：${buzzer.firstOnly ? '開' : '關'}`;
+
+      const filtered = members.filter(m =>
+        !search ||
+        m.username.toLowerCase().includes(search) ||
+        m.className.toLowerCase().includes(search) ||
+        m.seat.toLowerCase().includes(search) ||
+        m.name.toLowerCase().includes(search) ||
+        m.team.toLowerCase().includes(search)
+      );
+
+      document.getElementById('member-count-badge').textContent = `${members.length} 人`;
+      const tbody = document.getElementById('member-table-body');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">尚無符合的社員資料</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(m => {
+        const pressIdx = buzzer.presses.findIndex(p => p.username === m.username);
+        const isHost = m.team === '主持人';
+        const statusHtml = isHost
+          ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-500/15 text-purple-300 border border-purple-400/30">大螢幕主持</span>`
+          : pressIdx >= 0
+            ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">第 ${pressIdx + 1} 順位亮燈</span>`
+            : `<span class="text-xs text-slate-500">未按鈴</span>`;
+
+        return `
+          <tr class="hover:bg-stage-card2/60 transition">
+            <td class="py-3 px-4 font-mono font-bold text-amber-300">${escapeHtml(m.username)}</td>
+            <td class="py-3 px-4 text-slate-200">${escapeHtml(m.className)}</td>
+            <td class="py-3 px-4 text-slate-200">${escapeHtml(m.seat)}</td>
+            <td class="py-3 px-4 font-semibold text-white">${escapeHtml(m.name)}</td>
+            <td class="py-3 px-4">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${isHost ? 'bg-purple-500/20 text-purple-200' : 'bg-slate-800 text-slate-200'}">
+                ${escapeHtml(m.team)}
+              </span>
+            </td>
+            <td class="py-3 px-4">${statusHtml}</td>
+            <td class="py-3 px-4 text-right">
+              <button type="button" data-delete-username="${escapeHtml(m.username)}"
+                class="btn-delete-member px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 transition">
+                刪除
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.btn-delete-member').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const targetUsername = btn.getAttribute('data-delete-username');
+          const nextMembers = appState.members.filter(m => m.username !== targetUsername);
+          const nextPresses = appState.buzzer.presses.filter(p => p.username !== targetUsername);
+          await persistState({
+            ...appState,
+            members: nextMembers,
+            buzzer: { ...appState.buzzer, presses: nextPresses }
+          });
+          showToast(`已刪除社員與帳號：${targetUsername}`, 'success');
+        });
+      });
+    }
+
+    // =========================================================================
+    // 7. 社員搶答畫面渲染與按鈴
+    // =========================================================================
+    function renderMember() {
+      const m = currentSession.member;
+      const { buzzer } = appState;
+
+      document.getElementById('member-team-pill').textContent = m.team || '未分組';
+      document.getElementById('member-title').textContent = `${m.className} ${m.seat}號 ${m.name}`;
+      document.getElementById('member-username-sub').textContent = `帳號：${m.username}`;
+      document.getElementById('member-round-tag').textContent = `第 ${buzzer.round} 題`;
+
+      const lockTag = document.getElementById('member-lock-tag');
+      const btnBuzz = document.getElementById('btn-buzz');
+      const statusBox = document.getElementById('member-buzz-status');
+
+      const myPressIdx = buzzer.presses.findIndex(p => p.username === m.username);
+      const hasAnyonePressed = buzzer.presses.length > 0;
+
+      if (buzzer.locked) {
+        lockTag.className = 'px-3 py-1 rounded-xl bg-rose-500/15 border border-rose-400/30 text-rose-300 font-bold';
+        lockTag.textContent = '搶答已鎖定';
+        btnBuzz.disabled = true;
+        statusBox.textContent = '主持人已鎖定搶答，請等待下一輪';
+      } else if (myPressIdx >= 0) {
+        lockTag.className = 'px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 font-bold';
+        lockTag.textContent = `已搶答（第 ${myPressIdx + 1} 順位）`;
+        btnBuzz.disabled = true;
+        statusBox.innerHTML = `🎉 您已成功按鈴！目前順位：<span class="text-amber-400 font-black ml-1">第 ${myPressIdx + 1} 名</span>`;
+      } else if (buzzer.firstOnly && hasAnyonePressed) {
+        const first = buzzer.presses[0];
+        lockTag.className = 'px-3 py-1 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 font-bold';
+        lockTag.textContent = '首鈴已產生';
+        btnBuzz.disabled = true;
+        statusBox.textContent = `已有 ${first.name}（${first.team}）搶先按鈴！`;
+      } else {
+        lockTag.className = 'px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-bold';
+        lockTag.textContent = '搶答開放中';
+        btnBuzz.disabled = false;
+        statusBox.textContent = '準備就緒，聽到題目後請按鈴！';
+      }
+    }
+
+    async function handleBuzzPress() {
+      if (!currentSession || currentSession.role !== 'member') return;
+      const m = currentSession.member;
+      const { buzzer } = appState;
+
+      if (buzzer.locked) return;
+      if (buzzer.presses.some(p => p.username === m.username)) return;
+      if (buzzer.firstOnly && buzzer.presses.length > 0) return;
+
+      const isFirst = buzzer.presses.length === 0;
+      SoundEngine.playBuzz(isFirst);
+
+      const buzzId = `${Date.now()}-${m.username}-${Math.random().toString(36).slice(2, 7)}`;
+      lastPlayedBuzzId = buzzId;
+
+      const newPress = {
+        buzzId,
+        username: m.username,
+        className: m.className,
+        seat: m.seat,
+        name: m.name,
+        team: m.team,
+        order: buzzer.presses.length + 1,
+        ts: Date.now()
+      };
+
+      await persistState({
+        ...appState,
+        buzzer: {
+          ...buzzer,
+          presses: [...buzzer.presses, newPress],
+          lastBuzzId: buzzId
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. 主持人現場搶答大螢幕渲染（依小隊種類數量自動排版）
+    // =========================================================================
+    function renderHost() {
+      const { members, buzzer } = appState;
+
+      document.getElementById('host-round-badge').textContent = `第 ${buzzer.round} 題`;
+      const lockBadge = document.getElementById('host-lock-badge');
+      lockBadge.textContent = buzzer.locked ? '已鎖定' : '開放搶答';
+      lockBadge.className = buzzer.locked
+        ? 'px-3 py-1 rounded-full text-xs font-bold bg-rose-500/15 border border-rose-400/30 text-rose-300'
+        : 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 border border-emerald-400/30 text-emerald-300';
+
+      document.getElementById('host-first-badge').textContent = `首鈴鎖定：${buzzer.firstOnly ? '開' : '關'}`;
+      document.getElementById('host-btn-lock').textContent = buzzer.locked ? '🔓 解鎖搶答' : '🔒 鎖定搶答';
+
+      // 搶答順位列
+      const rankList = document.getElementById('host-ranking-list');
+      if (buzzer.presses.length === 0) {
+        rankList.innerHTML = `<span class="text-slate-500">尚未有人按鈴</span>`;
+      } else {
+        rankList.innerHTML = buzzer.presses.map((p, idx) => {
+          const badgeCls = idx === 0
+            ? 'bg-amber-500 text-slate-950 font-black shadow-md shadow-amber-500/30'
+            : 'bg-rose-500/20 text-rose-200 border border-rose-400/40 font-bold';
+          return `
+            <span class="px-3 py-1 rounded-full shrink-0 ${badgeCls}">
+              #${idx + 1} ${escapeHtml(p.team)}・${escapeHtml(p.className)}${escapeHtml(p.seat)} ${escapeHtml(p.name)}
+            </span>
+          `;
+        }).join('');
+      }
+
+      // 依非主持人小隊分組（保留資料出現順序）
+      const nonHosts = members.filter(m => m.team !== '主持人');
+      const teamMap = new Map();
+      for (const m of nonHosts) {
+        const key = m.team || '未分組';
+        if (!teamMap.has(key)) teamMap.set(key, []);
+        teamMap.get(key).push(m);
+      }
+      const teams = Array.from(teamMap.entries()); // [[teamName, members[]], ...]
+
+      const stage = document.getElementById('host-stage');
+      if (teams.length === 0) {
+        stage.innerHTML = `<div class="text-slate-400 text-center py-12">目前尚無非主持人小隊社員，請至 admin 後台新增。</div>`;
+        return;
+      }
+
+      function renderCard(m) {
+        const idx = buzzer.presses.findIndex(p => p.username === m.username);
+        const isLit = idx >= 0;
+        const isFirst = idx === 0;
+        const glowClass = isFirst ? 'buzzer-active-1st' : (isLit ? 'buzzer-active-other' : 'border-stage-border bg-[#0B0F17]/90');
+        const rankPill = isLit
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-black ${isFirst ? 'bg-amber-300 text-slate-950' : 'bg-rose-500 text-white'}">#${idx + 1}</span>`
+          : '';
+
+        return `
+          <div class="rounded-2xl border-2 p-3 sm:p-3.5 min-w-[136px] transition-all duration-200 ${glowClass}">
+            <div class="flex items-center justify-between gap-1.5 mb-1">
+              <span class="text-[11px] font-mono text-slate-400">${escapeHtml(m.className)}・${escapeHtml(m.seat)}號</span>
+              ${rankPill}
+            </div>
+            <div class="text-base sm:text-lg font-black text-white truncate">${escapeHtml(m.name)}</div>
+            <div class="text-[11px] text-amber-300/80 truncate mt-0.5">${escapeHtml(m.team)}</div>
+          </div>
+        `;
+      }
+
+      function renderTeamBlock(teamName, list, vertical = false) {
+        const listCls = vertical
+          ? 'flex flex-col gap-2.5'
+          : 'flex flex-wrap items-center justify-center gap-2.5';
+        return `
+          <div class="rounded-2xl bg-[#0B0F17]/70 border border-stage-border/80 p-3 sm:p-4 flex flex-col gap-2.5">
+            <div class="text-xs sm:text-sm font-black tracking-wide text-amber-300 text-center border-b border-stage-border/70 pb-1.5">
+              ${escapeHtml(teamName)}（${list.length}）
+            </div>
+            <div class="${listCls}">${list.map(renderCard).join('')}</div>
+          </div>
+        `;
+      }
+
+      const count = teams.length;
+
+      // 1 種小隊：從左到右水平置中排列
+      if (count === 1) {
+        const [tName, tList] = teams[0];
+        stage.innerHTML = `
+          <div class="w-full flex flex-col items-center justify-center gap-4">
+            <div class="text-xl font-black text-amber-300">${escapeHtml(tName)}</div>
+            <div class="flex flex-wrap items-center justify-center gap-3.5">
+              ${tList.map(renderCard).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // 2 種小隊：第一隊左側垂直排列，第二隊右側垂直排列
+      if (count === 2) {
+        stage.innerHTML = `
+          <div class="w-full grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+            <div class="flex justify-center md:justify-start">${renderTeamBlock(teams[0][0], teams[0][1], true)}</div>
+            <div class="flex justify-center md:justify-end">${renderTeamBlock(teams[1][0], teams[1][1], true)}</div>
+          </div>
+        `;
+        return;
+      }
+
+      // 3 種小隊：ㄇ字型排列（左直、上橫、右直）
+      if (count === 3) {
+        stage.innerHTML = `
+          <div class="w-full flex flex-col gap-4">
+            <div class="flex justify-center">${renderTeamBlock(teams[1][0], teams[1][1], false)}</div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+              <div class="flex justify-center md:justify-start">${renderTeamBlock(teams[0][0], teams[0][1], true)}</div>
+              <div class="flex justify-center md:justify-end">${renderTeamBlock(teams[2][0], teams[2][1], true)}</div>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      // 4 種小隊：口字型排列（上橫、右直、下橫、左直）
+      if (count === 4) {
+        stage.innerHTML = `
+          <div class="w-full flex flex-col gap-4">
+            <div class="flex justify-center">${renderTeamBlock(teams[0][0], teams[0][1], false)}</div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+              <div class="flex justify-center md:justify-start">${renderTeamBlock(teams[3][0], teams[3][1], true)}</div>
+              <div class="flex justify-center md:justify-end">${renderTeamBlock(teams[1][0], teams[1][1], true)}</div>
+            </div>
+            <div class="flex justify-center">${renderTeamBlock(teams[2][0], teams[2][1], false)}</div>
+          </div>
+        `;
+        return;
+      }
+
+      // 5 種以上：自動擴充外框環繞/網格排列
+      const topTeam = teams[0];
+      const bottomTeam = teams[1];
+      const middleTeams = teams.slice(2);
+      stage.innerHTML = `
+        <div class="w-full flex flex-col gap-4">
+          <div class="flex justify-center">${renderTeamBlock(topTeam[0], topTeam[1], false)}</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+            ${middleTeams.map(([name, list]) => renderTeamBlock(name, list, true)).join('')}
+          </div>
+          <div class="flex justify-center">${renderTeamBlock(bottomTeam[0], bottomTeam[1], false)}</div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. 控制動作（共用：後台 & 主持人）
+    // =========================================================================
+    async function clearLights() {
+      lastPlayedBuzzId = null;
+      await persistState({
+        ...appState,
+        buzzer: { ...appState.buzzer, presses: [], lastBuzzId: null }
+      });
+      showToast('已重置本輪亮燈', 'info');
+    }
+
+    async function nextQuestion() {
+      lastPlayedBuzzId = null;
+      await persistState({
+        ...appState,
+        buzzer: {
+          ...appState.buzzer,
+          round: (appState.buzzer.round || 1) + 1,
+          presses: [],
+          locked: false,
+          lastBuzzId: null
+        }
+      });
+      showToast(`已進入第 ${appState.buzzer.round} 題`, 'success');
+    }
+
+    async function toggleLock() {
+      const nextLocked = !appState.buzzer.locked;
+      await persistState({
+        ...appState,
+        buzzer: { ...appState.buzzer, locked: nextLocked }
+      });
+      showToast(nextLocked ? '已鎖定搶答' : '已解除鎖定', 'info');
+    }
+
+    async function toggleFirstOnly() {
+      const nextFirstOnly = !appState.buzzer.firstOnly;
+      await persistState({
+        ...appState,
+        buzzer: { ...appState.buzzer, firstOnly: nextFirstOnly }
+      });
+      showToast(nextFirstOnly ? '已開啟首鈴鎖定' : '已關閉首鈴鎖定（允許多人搶答）', 'info');
+    }
+
+    // =========================================================================
+    // 10. 事件綁定與初始化
+    // =========================================================================
+    function bindEvents() {
+      // 登入
+      document.getElementById('login-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        loginWithUsername(document.getElementById('login-username').value);
+      });
+
+      // 登出
+      document.getElementById('btn-logout').addEventListener('click', () => logout(false));
+
+      // 音效開關
+      document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+        const next = !SoundEngine.isEnabled();
+        SoundEngine.setEnabled(next);
+        document.getElementById('btn-sound-toggle').textContent = next ? '🔊 音效開' : '🔇 音效關';
+        showToast(next ? '已開啟搶答音效' : '已靜音', 'info');
+      });
+
+      // 帳號預覽
+      const updatePreview = () => {
+        const c = document.getElementById('input-class').value.trim();
+        const s = document.getElementById('input-seat').value.trim();
+        document.getElementById('preview-username').textContent = c && s ? buildUsername(c, s) : '—';
+      };
+      document.getElementById('input-class').addEventListener('input', updatePreview);
+      document.getElementById('input-seat').addEventListener('input', updatePreview);
+
+      // 新增社員
+      document.getElementById('member-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const className = document.getElementById('input-class').value.trim();
+        const seatPadded = padSeat(document.getElementById('input-seat').value.trim());
+        const name = document.getElementById('input-name').value.trim();
+        const team = document.getElementById('input-team').value.trim();
+        const username = buildUsername(className, seatPadded);
+
+        if (!className || !seatPadded || !name || !team) {
+          showToast('請完整填寫班級、座號、姓名與小隊', 'warn');
+          return;
+        }
+
+        const exists = appState.members.some(m => m.username === username);
+        if (exists) {
+          showToast(`帳號 ${username} 已存在，請確認班級與座號`, 'error');
+          return;
+        }
+
+        const maxOrder = appState.members.reduce((max, m) => Math.max(max, m.order || 0), 0);
+        const newMember = {
+          id: username,
+          username,
+          className,
+          seat: seatPadded,
+          name,
+          team,
+          order: maxOrder + 1
+        };
+
+        await persistState({
+          ...appState,
+          members: [...appState.members, newMember]
+        });
+
+        document.getElementById('member-form').reset();
+        updatePreview();
+        showToast(`已新增 ${name}（帳號：${username}）`, 'success');
+      });
+
+      // 搜尋
+      document.getElementById('admin-search').addEventListener('input', renderAdmin);
+
+      // 匯出 JSON
+      document.getElementById('admin-btn-export').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(appState.members, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `社團社員名冊_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('已匯出 JSON 名冊', 'success');
+      });
+
+      // 匯入 JSON
+      document.getElementById('admin-input-import').addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (!Array.isArray(parsed)) throw new Error('格式需為陣列');
+          await persistState({ ...appState, members: parsed });
+          showToast(`已匯入 ${parsed.length} 筆社員資料`, 'success');
+        } catch (err) {
+          showToast('JSON 格式錯誤，匯入失敗', 'error');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      // 載入範例名單
+      document.getElementById('admin-btn-seed-demo').addEventListener('click', async () => {
+        await persistState({ ...appState, members: getDefaultMembers() });
+        showToast('已載入範例社員與主持人名單', 'success');
+      });
+
+      // 後台 & 主持人共用按鈕
+      document.getElementById('admin-btn-clear-lights').addEventListener('click', clearLights);
+      document.getElementById('admin-btn-next-question').addEventListener('click', nextQuestion);
+      document.getElementById('admin-btn-toggle-lock').addEventListener('click', toggleLock);
+      document.getElementById('admin-btn-toggle-first-only').addEventListener('click', toggleFirstOnly);
+
+      document.getElementById('host-btn-reset').addEventListener('click', clearLights);
+      document.getElementById('host-btn-next').addEventListener('click', nextQuestion);
+      document.getElementById('host-btn-lock').addEventListener('click', toggleLock);
+      document.getElementById('host-btn-first-only').addEventListener('click', toggleFirstOnly);
+
+      // 社員按鈴
+      document.getElementById('btn-buzz').addEventListener('click', handleBuzzPress);
+
+      // Firebase 設定 Modal
+      const modal = document.getElementById('config-modal');
+      document.getElementById('btn-open-config').addEventListener('click', () => {
+        const cfg = loadSavedConfig() || {};
+        const apiKeyEl = document.getElementById('cfg-apiKey');
+        const dbUrlEl = document.getElementById('cfg-databaseURL');
+        const projectIdEl = document.getElementById('cfg-projectId');
+        const roomIdEl = document.getElementById('cfg-roomId');
+        if (apiKeyEl) apiKeyEl.value = cfg.apiKey || '';
+        if (dbUrlEl) dbUrlEl.value = cfg.databaseURL || '';
+        if (projectIdEl) projectIdEl.value = cfg.projectId || '';
+        if (roomIdEl) roomIdEl.value = cfg.roomId || 'club-room-1';
+        modal.classList.remove('hidden');
+      });
+      document.getElementById('btn-close-config').addEventListener('click', () => modal.classList.add('hidden'));
+      document.getElementById('btn-save-config').addEventListener('click', async () => {
+        const cfg = {
+          apiKey: (document.getElementById('cfg-apiKey')?.value || '').trim(),
+          databaseURL: (document.getElementById('cfg-databaseURL')?.value || '').trim(),
+          projectId: (document.getElementById('cfg-projectId')?.value || '').trim(),
+          roomId: (document.getElementById('cfg-roomId')?.value || '').trim() || 'club-room-1'
+        };
+        if (!cfg.apiKey || !cfg.databaseURL) {
+          showToast('請至少填寫 apiKey 與 databaseURL', 'warn');
+          return;
+        }
+        document.getElementById('cfg-permission-hint')?.classList.add('hidden');
+        saveConfig(cfg);
+        modal.classList.add('hidden');
+        await initSyncLayer();
+      });
+      document.getElementById('btn-clear-config').addEventListener('click', async () => {
+        clearConfig();
+        modal.classList.add('hidden');
+        await initSyncLayer();
+        showToast('已切回 Demo 模式', 'info');
+      });
+    }
+
+    (async function boot() {
+      bindEvents();
+      await initSyncLayer();
+
+      // 恢復先前登入狀態（重新整理不掉線）
+      const savedUser = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (savedUser) {
+        loginWithUsername(savedUser, true);
+      }
+    })();
+  </script>
+</body>
+</html>
